@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Notre Frigo" />
+  <meta name="theme-color" content="#059669" />
+  <title>Notre Frigo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    body { -webkit-tap-highlight-color: transparent; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen pb-24 font-sans">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-3 shadow-sm">
+    <div class="max-w-2xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-xl shadow-sm">🧊</div>
+        <div>
+          <h1 class="text-lg font-bold leading-tight text-slate-900">Notre Frigo</h1>
+          <p class="text-[11px] text-slate-500">Foyer : <span id="headerCode" class="font-semibold text-emerald-700">MAISON</span></p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="openShareModal()" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold hover:bg-emerald-100 active:scale-95 transition">
+          Partager
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-2xl mx-auto px-4 pt-4 space-y-4">
+
+    <!-- Tabs -->
+    <div class="grid grid-cols-2 bg-slate-200/80 p-1 rounded-xl">
+      <button id="tabStock" onclick="switchTab('stock')" class="py-2 rounded-lg text-sm font-semibold bg-white text-slate-900 shadow-sm transition">
+        Stock (<span id="countStock">0</span>)
+      </button>
+      <button id="tabShopping" onclick="switchTab('shopping')" class="py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
+        Courses (<span id="countShopping">0</span>)
+      </button>
+    </div>
+
+    <!-- STOCK VIEW -->
+    <section id="viewStock" class="space-y-4">
+      <!-- Summary Bar -->
+      <div class="grid grid-cols-4 gap-2 text-center">
+        <button onclick="setStatusFilter('expired')" class="bg-red-50 border border-red-200 rounded-xl p-2 hover:bg-red-100 transition">
+          <div id="statExpired" class="text-lg font-bold text-red-600">0</div>
+          <div class="text-[10px] font-medium text-red-700 uppercase">Périmé</div>
+        </button>
+        <button onclick="setStatusFilter('urgent')" class="bg-orange-50 border border-orange-200 rounded-xl p-2 hover:bg-orange-100 transition">
+          <div id="statUrgent" class="text-lg font-bold text-orange-600">0</div>
+          <div class="text-[10px] font-medium text-orange-700 uppercase">0–3 j</div>
+        </button>
+        <button onclick="setStatusFilter('soon')" class="bg-amber-50 border border-amber-200 rounded-xl p-2 hover:bg-amber-100 transition">
+          <div id="statSoon" class="text-lg font-bold text-amber-600">0</div>
+          <div class="text-[10px] font-medium text-amber-700 uppercase">4–7 j</div>
+        </button>
+        <button onclick="setStatusFilter('all')" class="bg-emerald-50 border border-emerald-200 rounded-xl p-2 hover:bg-emerald-100 transition">
+          <div id="statOk" class="text-lg font-bold text-emerald-600">0</div>
+          <div class="text-[10px] font-medium text-emerald-700 uppercase">OK &gt;7 j</div>
+        </button>
+      </div>
+
+      <!-- Search & Location Filters -->
+      <div class="space-y-2">
+        <div class="relative">
+          <input id="searchInput" type="text" oninput="render()" placeholder="Rechercher un produit..."
+            class="w-full pl-9 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <span class="absolute left-3 top-2.5 text-slate-400">🔍</span>
+        </div>
+        <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+          <button data-loc="all" onclick="setLocationFilter('all')" class="loc-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white whitespace-nowrap">Tous</button>
+          <button data-loc="Frigo" onclick="setLocationFilter('Frigo')" class="loc-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 whitespace-nowrap">❄️ Frigo</button>
+          <button data-loc="Congélateur" onclick="setLocationFilter('Congélateur')" class="loc-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 whitespace-nowrap">🧊 Congélateur</button>
+          <button data-loc="Placard" onclick="setLocationFilter('Placard')" class="loc-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 whitespace-nowrap">🗄️ Placard</button>
+        </div>
+      </div>
+
+      <!-- Items List -->
+      <div id="stockList" class="space-y-2.5"></div>
+      <div id="emptyStock" class="hidden text-center py-12 text-slate-400">
+        <div class="text-4xl mb-2">🥗</div>
+        <p class="text-sm font-medium">Aucun produit ici pour le moment.</p>
+        <p class="text-xs mt-1">Appuyez sur <strong>+</strong> pour ajouter ou scanner un produit.</p>
+      </div>
+    </section>
+
+    <!-- SHOPPING VIEW -->
+    <section id="viewShopping" class="hidden space-y-4">
+      <form onsubmit="addShoppingItem(event)" class="flex gap-2">
+        <input id="shoppingInput" type="text" placeholder="Ajouter un article à acheter..."
+          class="flex-1 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" required />
+        <button type="submit" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 active:scale-95 transition">
+          Ajouter
+        </button>
+      </form>
+      <div id="shoppingList" class="space-y-2"></div>
+      <div id="emptyShopping" class="hidden text-center py-12 text-slate-400">
+        <div class="text-4xl mb-2">🛒</div>
+        <p class="text-sm font-medium">La liste de courses est vide.</p>
+      </div>
+      <button id="clearCheckedBtn" onclick="clearCheckedShopping()" class="hidden w-full py-2.5 rounded-xl bg-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-300 transition">
+        Supprimer les articles cochés
+      </button>
+    </section>
+  </main>
+
+  <!-- Floating Add Button -->
+  <button onclick="openItemModal()" aria-label="Ajouter un produit"
+    class="fixed bottom-6 right-6 z-30 w-14 h-14 rounded-full bg-emerald-600 text-white text-3xl shadow-lg hover:bg-emerald-700 active:scale-95 transition flex items-center justify-center">
+    +
+  </button>
+
+  <!-- Add/Edit Item Modal -->
+  <div id="itemModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl shadow-xl max-h-[92vh] overflow-y-auto">
+      <div class="sticky top-0 bg-white px-5 py-3.5 border-b border-slate-100 flex items-center justify-between rounded-t-2xl z-10">
+        <h2 id="modalTitle" class="font-bold text-base text-slate-900">Ajouter un produit</h2>
+        <button onclick="closeItemModal()" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 flex items-center justify-center">✕</button>
+      </div>
+
+      <form id="itemForm" onsubmit="saveItem(event)" class="p-5 space-y-4">
+        <input type="hidden" id="editId" />
+
+        <!-- Barcode Scanner Section -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-700">Scan code-barres (Open Food Facts)</span>
+            <button type="button" id="toggleScanBtn" onclick="toggleScanner()" class="px-3 py-1 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800">
+              📷 Scanner
+            </button>
+          </div>
+          <div id="reader" class="hidden rounded-lg overflow-hidden bg-black"></div>
+          <div class="flex gap-2">
+            <input id="barcodeInput" type="text" inputmode="numeric" placeholder="Ou saisir le code-barres..."
+              class="flex-1 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <button type="button" onclick="lookupBarcode(document.getElementById('barcodeInput').value)"
+              class="px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-semibold hover:bg-emerald-200">
+              Chercher
+            </button>
+          </div>
+          <p id="scanStatus" class="hidden text-[11px] font-medium"></p>
+        </div>
+
+        <!-- Photo Section -->
+        <div class="flex items-center gap-3">
+          <div id="photoPreviewWrap" class="w-16 h-16 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
+            <span id="photoPlaceholder" class="text-2xl text-slate-400">📸</span>
+            <img id="photoPreview" class="hidden w-full h-full object-cover" alt="Aperçu" />
+          </div>
+          <div class="flex-1 space-y-1.5">
+            <label class="inline-block px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer">
+              Choisir / prendre une photo
+              <input id="photoInput" type="file" accept="image/*" capture="environment" onchange="handlePhotoUpload(event)" class="hidden" />
+            </label>
+            <button type="button" id="removePhotoBtn" onclick="removePhoto()" class="hidden block text-[11px] text-red-600 font-medium hover:underline">
+              Supprimer la photo
+            </button>
+          </div>
+        </div>
+
+        <!-- Name -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nom du produit *</label>
+          <input id="itemName" type="text" required placeholder="Ex: Yaourt grec, Poulet, Lait..."
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+
+        <!-- Category & Location -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Catégorie</label>
+            <select id="itemCategory" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="🥛 Produits laitiers">🥛 Produits laitiers</option>
+              <option value="🥩 Viande / Poisson">🥩 Viande / Poisson</option>
+              <option value="🥦 Fruits & Légumes">🥦 Fruits & Légumes</option>
+              <option value="🍱 Plats cuisinés">🍱 Plats cuisinés</option>
+              <option value="🥤 Boissons">🥤 Boissons</option>
+              <option value="🥫 Épicerie">🥫 Épicerie</option>
+              <option value="🍰 Desserts">🍰 Desserts</option>
+              <option value="📦 Autre">📦 Autre</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Emplacement</label>
+            <select id="itemLocation" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="Frigo">❄️ Frigo</option>
+              <option value="Congélateur">🧊 Congélateur</option>
+              <option value="Placard">🗄️ Placard</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Quantity & Expiry -->
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Quantité</label>
+            <input id="itemQty" type="number" min="1" value="1" required
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div class="col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Date de péremption *</label>
+            <input id="itemExpiry" type="date" required
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+
+        <!-- Quick Date Shortcuts -->
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="addDaysToExpiry(2)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700">+2 j</button>
+          <button type="button" onclick="addDaysToExpiry(5)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700">+5 j</button>
+          <button type="button" onclick="addDaysToExpiry(7)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700">+1 sem</button>
+          <button type="button" onclick="addDaysToExpiry(30)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700">+1 mois</button>
+        </div>
+
+        <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 active:scale-95 transition">
+          Enregistrer
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Share / Household Code Modal -->
+  <div id="shareModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-base text-slate-900">Code foyer partagé</h2>
+        <button onclick="closeShareModal()" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500">✕</button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        Choisissez un code commun à utiliser sur vos deux téléphones. Les données sont enregistrées localement dans ce navigateur par code foyer.
+      </p>
+      <div class="space-y-2">
+        <label class="block text-xs font-semibold text-slate-700">Code foyer</label>
+        <input id="householdInput" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+      </div>
+      <div class="flex gap-2">
+        <button onclick="copyShareCode()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-semibold hover:bg-slate-200">
+          Copier le code
+        </button>
+        <button onclick="saveHouseholdCode()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">
+          Appliquer
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Photo Zoom Modal -->
+  <div id="zoomModal" onclick="this.classList.add('hidden')" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4 cursor-zoom-out">
+    <img id="zoomImg" class="max-w-full max-h-[85vh] rounded-2xl shadow-2xl" alt="Produit" />
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg"></div>
+
+  <script>
+    // State
+    let householdCode = (localStorage.getItem('frigo_household_code') || 'MAISON').toUpperCase().trim();
+    let items = [];
+    let shopping = [];
+    let locationFilter = 'all';
+    let statusFilter = 'all';
+    let currentPhotoData = null;
+    let html5QrCode = null;
+    let scannerRunning = false;
+
+    function storageKey(type) {
+      return `frigo_${householdCode}_${type}`;
+    }
+
+    function loadData() {
+      try {
+        items = JSON.parse(localStorage.getItem(storageKey('items')) || '[]');
+        shopping = JSON.parse(localStorage.getItem(storageKey('shopping')) || '[]');
+      } catch (e) {
+        items = [];
+        shopping = [];
+      }
+      document.getElementById('headerCode').textContent = householdCode;
+      render();
+    }
+
+    function saveData() {
+      localStorage.setItem(storageKey('items'), JSON.stringify(items));
+      localStorage.setItem(storageKey('shopping'), JSON.stringify(shopping));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    // Tabs
+    function switchTab(tab) {
+      const isStock = tab === 'stock';
+      document.getElementById('viewStock').classList.toggle('hidden', !isStock);
+      document.getElementById('viewShopping').classList.toggle('hidden', isStock);
+      document.getElementById('tabStock').className = isStock
+        ? 'py-2 rounded-lg text-sm font-semibold bg-white text-slate-900 shadow-sm transition'
+        : 'py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
+      document.getElementById('tabShopping').className = !isStock
+        ? 'py-2 rounded-lg text-sm font-semibold bg-white text-slate-900 shadow-sm transition'
+        : 'py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
+    }
+
+    // Filters
+    function setLocationFilter(loc) {
+      locationFilter = loc;
+      document.querySelectorAll('.loc-pill').forEach(btn => {
+        const active = btn.dataset.loc === loc;
+        btn.className = active
+          ? 'loc-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white whitespace-nowrap'
+          : 'loc-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 whitespace-nowrap';
+      });
+      render();
+    }
+
+    function setStatusFilter(st) {
+      statusFilter = (statusFilter === st && st !== 'all') ? 'all' : st;
+      render();
+    }
+
+    function daysUntil(dateStr) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const target = new Date(dateStr + 'T00:00:00');
+      return Math.round((target - today) / (1000 * 60 * 60 * 24));
+    }
+
+    function getStatus(days) {
+      if (days < 0) return { key: 'expired', label: `Périmé (${Math.abs(days)}j)`, badge: 'bg-red-100 text-red-700 border-red-200', border: 'border-l-red-500' };
+      if (days === 0) return { key: 'urgent', label: "Aujourd'hui", badge: 'bg-orange-100 text-orange-700 border-orange-200', border: 'border-l-orange-500' };
+      if (days <= 3) return { key: 'urgent', label: `Dans ${days}j`, badge: 'bg-orange-100 text-orange-700 border-orange-200', border: 'border-l-orange-500' };
+      if (days <= 7) return { key: 'soon', label: `Dans ${days}j`, badge: 'bg-amber-100 text-amber-700 border-amber-200', border: 'border-l-amber-400' };
+      return { key: 'ok', label: `Dans ${days}j`, badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', border: 'border-l-emerald-500' };
+    }
+
+    function render() {
+      const q = (document.getElementById('searchInput').value || '').toLowerCase().trim();
+      let cExp = 0, cUrg = 0, cSoon = 0, cOk = 0;
+
+      const enriched = items.map(it => {
+        const days = daysUntil(it.expiry);
+        const st = getStatus(days);
+        if (st.key === 'expired') cExp++;
+        else if (st.key === 'urgent') cUrg++;
+        else if (st.key === 'soon') cSoon++;
+        else cOk++;
+        return { ...it, days, st };
+      }).sort((a, b) => a.days - b.days);
+
+      document.getElementById('statExpired').textContent = cExp;
+      document.getElementById('statUrgent').textContent = cUrg;
+      document.getElementById('statSoon').textContent = cSoon;
+      document.getElementById('statOk').textContent = cOk;
+      document.getElementById('countStock').textContent = items.length;
+      document.getElementById('countShopping').textContent = shopping.filter(s => !s.done).length;
+
+      const filtered = enriched.filter(it => {
+        if (locationFilter !== 'all' && it.location !== locationFilter) return false;
+        if (statusFilter !== 'all' && it.st.key !== statusFilter) return false;
+        if (q && !it.name.toLowerCase().includes(q) && !it.category.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const listEl = document.getElementById('stockList');
+      document.getElementById('emptyStock').classList.toggle('hidden', filtered.length > 0);
+      listEl.innerHTML = filtered.map(it => {
+        const thumb = it.photo
+          ? `<img src="${it.photo}" onclick="zoomPhoto('${it.photo}')" class="w-12 h-12 rounded-xl object-cover border border-slate-200 cursor-zoom-in shrink-0" alt="" />`
+          : `<div class="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-xl shrink-0">${(it.category || '📦').split(' ')[0]}</div>`;
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 border-l-4 ${it.st.border} p-3 shadow-xs flex items-center gap-3">
+            ${thumb}
+            <div class="flex-1 min-w-0">
+              <div class="flex items-start justify-between gap-2">
+                <h3 class="font-semibold text-sm text-slate-900 truncate">${escapeHtml(it.name)}</h3>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${it.st.badge}">${it.st.label}</span>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(it.location)} · ${formatDate(it.expiry)}</p>
+              <div class="flex items-center justify-between mt-2">
+                <div class="flex items-center gap-1.5">
+                  <button onclick="changeQty('${it.id}', -1)" class="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">−</button>
+                  <span class="text-xs font-bold w-5 text-center">${it.qty}</span>
+                  <button onclick="changeQty('${it.id}', 1)" class="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">+</button>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button onclick="openItemModal('${it.id}')" class="text-[11px] font-semibold text-slate-500 hover:text-slate-800">Modifier</button>
+                  <button onclick="consumeItem('${it.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-semibold hover:bg-emerald-100">Consommé</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Shopping list
+      const shopEl = document.getElementById('shoppingList');
+      document.getElementById('emptyShopping').classList.toggle('hidden', shopping.length > 0);
+      document.getElementById('clearCheckedBtn').classList.toggle('hidden', !shopping.some(s => s.done));
+      shopEl.innerHTML = shopping.map(s => `
+        <div class="bg-white rounded-xl border border-slate-200 px-3.5 py-2.5 flex items-center justify-between gap-3">
+          <label class="flex items-center gap-3 flex-1 cursor-pointer">
+            <input type="checkbox" ${s.done ? 'checked' : ''} onchange="toggleShopping('${s.id}')" class="w-4 h-4 accent-emerald-600 rounded" />
+            <span class="text-sm ${s.done ? 'line-through text-slate-400' : 'text-slate-800 font-medium'}">${escapeHtml(s.name)}</span>
+          </label>
+          <button onclick="deleteShopping('${s.id}')" class="text-slate-400 hover:text-red-500 text-sm px-1">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function formatDate(d) {
+      if (!d) return '';
+      const [y, m, day] = d.split('-');
+      return `${day}/${m}/${y}`;
+    }
+
+    function addDaysToExpiry(n) {
+      const d = new Date();
+      d.setDate(d.getDate() + n);
+      document.getElementById('itemExpiry').value = d.toISOString().split('T')[0];
+    }
+
+    function changeQty(id, delta) {
+      const it = items.find(x => x.id === id);
+      if (!it) return;
+      it.qty = Math.max(1, it.qty + delta);
+      saveData();
+      render();
+    }
+
+    function consumeItem(id) {
+      const it = items.find(x => x.id === id);
+      if (!it) return;
+      items = items.filter(x => x.id !== id);
+      if (confirm(`"${it.name}" est consommé. L'ajouter à la liste de courses ?`)) {
+        if (!shopping.some(s => s.name.toLowerCase() === it.name.toLowerCase() && !s.done)) {
+          shopping.unshift({ id: Date.now().toString(), name: it.name, done: false });
+        }
+      }
+      saveData();
+      render();
+      showToast('Produit retiré du stock');
+    }
+
+    // Shopping
+    function addShoppingItem(e) {
+      e.preventDefault();
+      const input = document.getElementById('shoppingInput');
+      const name = input.value.trim();
+      if (!name) return;
+      shopping.unshift({ id: Date.now().toString(), name, done: false });
+      input.value = '';
+      saveData();
+      render();
+    }
+
+    function toggleShopping(id) {
+      const s = shopping.find(x => x.id === id);
+      if (s) s.done = !s.done;
+      saveData();
+      render();
+    }
+
+    function deleteShopping(id) {
+      shopping = shopping.filter(x => x.id !== id);
+      saveData();
+      render();
+    }
+
+    function clearCheckedShopping() {
+      shopping = shopping.filter(x => !x.done);
+      saveData();
+      render();
+    }
+
+    // Item Modal
+    function openItemModal(editId = null) {
+      document.getElementById('itemForm').reset();
+      document.getElementById('editId').value = editId || '';
+      document.getElementById('scanStatus').classList.add('hidden');
+      currentPhotoData = null;
+      updatePhotoUI();
+
+      if (editId) {
+        const it = items.find(x => x.id === editId);
+        if (!it) return;
+        document.getElementById('modalTitle').textContent = 'Modifier le produit';
+        document.getElementById('itemName').value = it.name;
+        document.getElementById('itemCategory').value = it.category;
+        document.getElementById('itemLocation').value = it.location;
+        document.getElementById('itemQty').value = it.qty;
+        document.getElementById('itemExpiry').value = it.expiry;
+        currentPhotoData = it.photo || null;
+        updatePhotoUI();
+      } else {
+        document.getElementById('modalTitle').textContent = 'Ajouter un produit';
+        addDaysToExpiry(7);
+      }
+      document.getElementById('itemModal').classList.remove('hidden');
+    }
+
+    function closeItemModal() {
+      stopScanner();
+      document.getElementById('itemModal').classList.add('hidden');
+    }
+
+    function saveItem(e) {
+      e.preventDefault();
+      const id = document.getElementById('editId').value;
+      const data = {
+        id: id || Date.now().toString(),
+        name: document.getElementById('itemName').value.trim(),
+        category: document.getElementById('itemCategory').value,
+        location: document.getElementById('itemLocation').value,
+        qty: parseInt(document.getElementById('itemQty').value, 10) || 1,
+        expiry: document.getElementById('itemExpiry').value,
+        photo: currentPhotoData || null
+      };
+      if (id) {
+        items = items.map(x => x.id === id ? data : x);
+        showToast('Produit mis à jour');
+      } else {
+        items.push(data);
+        showToast('Produit ajouté !');
+      }
+      saveData();
+      render();
+      closeItemModal();
+    }
+
+    // Photo compression (300x300 max JPEG)
+    function handlePhotoUpload(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const max = 300;
+          let w = img.width, h = img.height;
+          if (w > h) { if (w > max) { h = Math.round(h * max / w); w = max; } }
+          else { if (h > max) { w = Math.round(w * max / h); h = max; } }
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          currentPhotoData = canvas.toDataURL('image/jpeg', 0.72);
+          updatePhotoUI();
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function removePhoto() {
+      currentPhotoData = null;
+      document.getElementById('photoInput').value = '';
+      updatePhotoUI();
+    }
+
+    function updatePhotoUI() {
+      const img = document.getElementById('photoPreview');
+      const ph = document.getElementById('photoPlaceholder');
+      const rm = document.getElementById('removePhotoBtn');
+      if (currentPhotoData) {
+        img.src = currentPhotoData;
+        img.classList.remove('hidden');
+        ph.classList.add('hidden');
+        rm.classList.remove('hidden');
+      } else {
+        img.classList.add('hidden');
+        ph.classList.remove('hidden');
+        rm.classList.add('hidden');
+      }
+    }
+
+    function zoomPhoto(src) {
+      document.getElementById('zoomImg').src = src;
+      document.getElementById('zoomModal').classList.remove('hidden');
+    }
+
+    // Barcode Scanner + Open Food Facts
+    async function toggleScanner() {
+      if (scannerRunning) { stopScanner(); return; }
+      const readerEl = document.getElementById('reader');
+      readerEl.classList.remove('hidden');
+      document.getElementById('toggleScanBtn').textContent = '⏹ Arrêter';
+      try {
+        html5QrCode = new Html5Qrcode('reader');
+        scannerRunning = true;
+        await html5QrCode.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 220, height: 120 } },
+          (decodedText) => {
+            document.getElementById('barcodeInput').value = decodedText;
+            stopScanner();
+            lookupBarcode(decodedText);
+          },
+          () => {}
+        );
+      } catch (err) {
+        setScanStatus('Impossible d’ouvrir la caméra. Saisissez le code-barres ci-dessous.', 'text-red-600');
+        stopScanner();
+      }
+    }
+
+    async function stopScanner() {
+      if (html5QrCode && scannerRunning) {
+        try { await html5QrCode.stop(); } catch (e) {}
+      }
+      scannerRunning = false;
+      document.getElementById('reader').classList.add('hidden');
+      document.getElementById('toggleScanBtn').textContent = '📷 Scanner';
+    }
+
+    function setScanStatus(msg, cls = 'text-slate-600') {
+      const el = document.getElementById('scanStatus');
+      el.textContent = msg;
+      el.className = `text-[11px] font-medium ${cls}`;
+      el.classList.remove('hidden');
+    }
+
+    async function lookupBarcode(code) {
+      code = (code || '').trim();
+      if (!code) return;
+      setScanStatus('Recherche sur Open Food Facts...', 'text-slate-600');
+      try {
+        const res = await fetch(`https://world.openfoodfacts.org/api/v0/product/${encodeURIComponent(code)}.json`);
+        const json = await res.json();
+        if (json.status !== 1 || !json.product) {
+          setScanStatus('Produit non trouvé dans la base.', 'text-amber-600');
+          return;
+        }
+        const p = json.product;
+        const name = [p.product_name_fr || p.product_name, p.brands].filter(Boolean).join(' – ');
+        if (name) document.getElementById('itemName').value = name;
+        const cats = (p.categories_tags || []).join(' ').toLowerCase();
+        if (/dairies|milk|yogurt|cheese|lait|yaourt|fromage/.test(cats)) {
+          document.getElementById('itemCategory').value = '🥛 Produits laitiers';
+          document.getElementById('itemLocation').value = 'Frigo';
+        } else if (/meat|fish|poultry|viande|poisson|poulet/.test(cats)) {
+          document.getElementById('itemCategory').value = '🥩 Viande / Poisson';
+          document.getElementById('itemLocation').value = 'Frigo';
+        } else if (/frozen|surgel/.test(cats)) {
+          document.getElementById('itemLocation').value = 'Congélateur';
+        } else if (/beverage|drink|juice|soda|boisson/.test(cats)) {
+          document.getElementById('itemCategory').value = '🥤 Boissons';
+        }
+        if (p.image_front_small_url) {
+          currentPhotoData = p.image_front_small_url;
+          updatePhotoUI();
+        }
+        setScanStatus('Produit trouvé et pré-rempli !', 'text-emerald-700');
+      } catch (e) {
+        setScanStatus('Erreur lors de la recherche Open Food Facts.', 'text-red-600');
+      }
+    }
+
+    // Share Modal
+    function openShareModal() {
+      document.getElementById('householdInput').value = householdCode;
+      document.getElementById('shareModal').classList.remove('hidden');
+    }
+
+    function closeShareModal() {
+      document.getElementById('shareModal').classList.add('hidden');
+    }
+
+    function copyShareCode() {
+      const val = document.getElementById('householdInput').value.trim().toUpperCase();
+      navigator.clipboard?.writeText(val);
+      showToast('Code copié : ' + val);
+    }
+
+    function saveHouseholdCode() {
+      const val = document.getElementById('householdInput').value.trim().toUpperCase();
+      if (!val) return;
+      householdCode = val;
+      localStorage.setItem('frigo_household_code', householdCode);
+      closeShareModal();
+      loadData();
+      showToast('Foyer mis à jour : ' + householdCode);
+    }
+
+    loadData();
+  </script>
+</body>
+</html>
